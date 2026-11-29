@@ -572,6 +572,17 @@
  color:var(--pfm-page-ink);
 }
 
+/* 휴대폰 본문에서는 Obsidian 상단 막대를 숨기고, 본문은 상태 표시줄 바로 아래에서 시작한다.
+   이 화면이 맨 앞에 있는 동안은 하단 막대도 숨긴다(main.ts가 body 클래스를 붙인다). 대신 화면 맨 위 .pfm-host-bar를 쓴다. */
+.is-phone .mod-root .workspace-leaf-content:has(>.pfm-container){--view-top-spacing:var(--safe-area-inset-top,0px);}
+.is-phone .mod-root .workspace-leaf-content:has(>.pfm-container)>.view-header{display:none;}
+body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container){--view-bottom-spacing:0px;}
+body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container) .mobile-navbar{display:none;}
+.pfm-root .pfm-host-bar{display:flex;align-items:center;gap:8px;margin:0 0 var(--pfm-space-2);}
+.pfm-root .pfm-host-bar>.pfm-host-sidebar{margin-inline-end:auto;}
+.pfm-root .pfm-host-button{display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:22px;color:var(--pfm-ink);}
+.pfm-root .pfm-host-button svg{width:18px;height:18px;}
+
 /* 1.13.0 · 현장 동선 정리 */
 /* 출력 한 줄: [− | 출력 ▾ | +] */
 .pfm-root .pfm-field-power>.pfm-field{margin:0;padding:0;border:0;}

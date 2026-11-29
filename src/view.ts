@@ -1,5 +1,5 @@
 import {nextPower,canUndo,undo,patch,Patch} from './field';
-import {ItemView,WorkspaceLeaf,Notice} from 'obsidian';
+import {ItemView,WorkspaceLeaf,Notice,Menu,Platform,setIcon} from 'obsidian';
 import type PhotoPlugin from './main';
 import {restore} from './storage';
 import {Inputs,sensors,Equipment,emptyDraft,FILL_RATIOS,FULL_STOP_APERTURES} from './model';
@@ -23,6 +23,23 @@ type NumericKey = {[K in keyof Inputs]: Inputs[K] extends number ? K : never}[ke
 type FocusLimits = ReturnType<typeof optics>;
 const EI_MIN=6,EI_MAX=25600;
 let nextControlId=0;
+interface RibbonMenuItem {title:string;icon:string;hidden?:boolean;callback:(event:MouseEvent|KeyboardEvent)=>unknown;}
+/** 휴대폰 하단 막대의 ≡ 메뉴와 같은 항목(왼쪽 리본 명령). Obsidian 내부 값이라 공개 타입에 없고, 쓸 항목이 없으면 null. */
+function ribbonItems(workspace:object):RibbonMenuItem[]|null {
+  const items=(workspace as {leftRibbon?:{items?:unknown}}).leftRibbon?.items;
+  if(!Array.isArray(items))return null;
+  const usable=items.filter((item):item is RibbonMenuItem=>{
+    if(!item||typeof item!=='object')return false;
+    const c=item as Partial<RibbonMenuItem>;
+    return !c.hidden&&typeof c.title==='string'&&typeof c.icon==='string'&&typeof c.callback==='function';
+  });
+  return usable.length?usable:null;
+}
+/** 키보드·화면 읽기 프로그램으로 누르면(detail 0) 마우스 좌표가 없으므로 버튼 아래에 연다. */
+function showMenuFor(menu:Menu,event:MouseEvent,button:HTMLElement):void {
+  if(event.detail===0){const {left,bottom}=button.getBoundingClientRect();menu.showAtPosition({x:left,y:bottom},button.ownerDocument);}
+  else menu.showAtMouseEvent(event);
+}
 function node<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,text?:string,cls?:string):HTMLElementTagNameMap[K] {
   const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e;
 }
@@ -407,6 +424,40 @@ export class PhotoView extends ItemView {
     if(this.dragFrame===undefined)return;
     if(typeof window.cancelAnimationFrame==='function')window.cancelAnimationFrame(this.dragFrame);else window.clearTimeout(this.dragFrame);
     this.dragFrame=undefined;
+  }
+  /** 휴대폰 본문에 열린 화면만 Obsidian 상단·하단 막대를 숨기고 이 버튼 줄로 대신한다(styles.css, main.ts). */
+  private showsHostControls():boolean {
+    // 화면 테스트는 Platform 없이 obsidian을 흉내 내므로 없으면 휴대폰이 아닌 것으로 본다.
+    return (Platform as {isPhone?:boolean}|undefined)?.isPhone===true&&this.leaf.getRoot?.()===this.app.workspace.rootSplit;
+  }
+  /** 이 화면은 스와이프를 꺼 두므로(data-ignore-swipe) 막대를 숨긴 동안 사이드바·다른 노트로 가는 길은 이 줄뿐이다. */
+  private hostBar():void {
+    const bar=node(this.root,'nav',undefined,'pfm-host-bar');
+    bar.setAttribute('aria-label','Obsidian 메뉴');
+    this.hostButton(bar,'사이드바 열기','pfm-host-sidebar','sidebar-toggle-button-icon',()=>this.app.workspace.leftSplit.toggle());
+    const more=this.hostButton(bar,'더 보기','pfm-host-more','lucide-more-horizontal',e=>{
+      const menu=new Menu();
+      this.onPaneMenu(menu,'more-options');
+      this.app.workspace.trigger('leaf-menu',menu,this.leaf);
+      showMenuFor(menu,e,more);
+    },true);
+    if(ribbonItems(this.app.workspace)){
+      const ribbon=this.hostButton(bar,'메뉴','pfm-host-menu','lucide-menu',e=>{
+        const items=ribbonItems(this.app.workspace);
+        if(!items)return;
+        const menu=new Menu();
+        for(const item of items)menu.addItem(entry=>entry.setTitle(item.title).setIcon(item.icon).onClick(evt=>item.callback(evt)));
+        showMenuFor(menu,e,ribbon);
+      },true);
+    }
+  }
+  private hostButton(parent:HTMLElement,label:string,cls:string,icon:string,fn:(e:MouseEvent)=>void,popup=false):HTMLButtonElement {
+    const b=node(parent,'button',undefined,`pfm-host-button ${cls}`);
+    b.type='button';b.setAttribute('aria-label',label);b.title=label;
+    if(popup)b.setAttribute('aria-haspopup','menu');
+    setIcon(b,icon);
+    this.listen(b,'click',e=>fn(e as MouseEvent));
+    return b;
   }
   private button(parent:HTMLElement,text:string,fn:()=>void):HTMLButtonElement {const b=node(parent,'button',text);b.type='button';this.listen(b,'click',fn);return b;}
   private rangeProgress(range:HTMLInputElement):void {
@@ -1095,6 +1146,7 @@ export class PhotoView extends ItemView {
     this.root=node(this.contentEl,'div',undefined,'pfm-root');
     const i=this.plugin.state.inputs;
     this.root.dataset.night=String(i.nightMode);
+    if(this.showsHostControls())this.hostBar();
     this.gearBar();
     const modes=node(this.root,'div',undefined,'pfm-mode-toggles');
     modes.setAttribute('role','group');modes.setAttribute('aria-label','촬영 모드');

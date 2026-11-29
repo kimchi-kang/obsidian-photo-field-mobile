@@ -226,7 +226,7 @@
       "format": "esm"
     },
     "src/view.ts": {
-      "bytes": 92457,
+      "bytes": 95672,
       "imports": [
         {
           "path": "src/field.ts",
@@ -343,7 +343,7 @@
       "format": "esm"
     },
     "src/main.ts": {
-      "bytes": 7585,
+      "bytes": 9068,
       "imports": [
         {
           "path": "obsidian",
@@ -412,7 +412,7 @@
       "entryPoint": "src/main.ts",
       "inputs": {
         "src/main.ts": {
-          "bytesInOutput": 5438
+          "bytesInOutput": 5992
         },
         "src/field-guide.ts": {
           "bytesInOutput": 1418
@@ -445,7 +445,7 @@
           "bytesInOutput": 888
         },
         "src/view.ts": {
-          "bytesInOutput": 63241
+          "bytesInOutput": 64780
         },
         "src/diagram.ts": {
           "bytesInOutput": 9648
@@ -466,7 +466,7 @@
           "bytesInOutput": 18803
         }
       },
-      "bytes": 142492
+      "bytes": 144585
     }
   }
 }
