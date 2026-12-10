@@ -578,6 +578,8 @@
 .is-phone .mod-root .workspace-leaf-content:has(>.pfm-container)>.view-header{display:none;}
 body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container){--view-bottom-spacing:0px;}
 body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container) .mobile-navbar{display:none;}
+/* Obsidian은 떠 있는 하단 막대 뒤를 흐리게 하려고 본문 아래 46px에 마스크를 건다. 막대를 숨겼으니 마스크도 끈다(야간 모드에서 밝은 띠가 됨). */
+body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container) .mod-root{-webkit-mask-image:none;mask-image:none;}
 .pfm-root .pfm-host-bar{display:flex;align-items:center;gap:8px;margin:0 0 var(--pfm-space-2);}
 .pfm-root .pfm-host-bar>.pfm-host-sidebar{margin-inline-end:auto;}
 .pfm-root .pfm-host-button{display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border-radius:22px;color:var(--pfm-ink);}

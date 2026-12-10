@@ -125,6 +125,8 @@ test('휴대폰 본문에서만 상단 막대를 숨기고, 하단 막대는 bod
   assert.ok(css.includes('.is-phone .mod-root .workspace-leaf-content:has(>.pfm-container)>.view-header{display:none;}'));
   assert.ok(css.includes('body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container) .mobile-navbar{display:none;}'));
   assert.ok(css.includes('body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container){--view-bottom-spacing:0px;}'));
+  // 하단 막대를 숨기면 Obsidian이 그 뒤에 거는 아래쪽 흐림 마스크도 끈다(1.15.1).
+  assert.ok(css.includes('body.is-phone.pfm-phone-navbar-hidden:has(.pfm-container) .mod-root{-webkit-mask-image:none;mask-image:none;}'));
   // 버튼은 44px 누름 영역을 지킨다.
   assert.match(css,/\.pfm-root \.pfm-host-button\{[^}]*min-width:44px;[^}]*min-height:44px;/);
 });

@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "host": "macOS Obsidian 1.14.5 mobile emulation",
+  "host": "macOS Obsidian 1.15.1 (installer 1.12.7) mobile emulation",
   "cssViewport": "360x800",
   "rootAndRemFontPx": 20,
   "checks": [

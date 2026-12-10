@@ -1,3 +1,11 @@
+# 1.15.1 · 화면 맨 아래 흐림 제거 (2026-12-10)
+- 수정: 휴대폰에서 이 화면이 맨 앞이면 하단 막대는 숨지만, Obsidian이 막대 뒤에 거는 아래쪽 흐림(46px)이 남아 화면 맨 아래가 흐리게 보이던 문제. 야간 모드에서는 밝은 띠로 보였음. 다른 노트 화면의 흐림은 그대로.
+- 1.15.0 때 못 돌린 모바일 QA 실행(macOS Obsidian 1.15.1 휴대폰 에뮬레이션, 설치 프로그램 1.12.7): `npm run qa` 17개, 휴대폰 전체 화면 실기 검사 14개(새 `tests/phone-chrome.mjs`, 390×844), 스와이프 6개, 큰 글씨·리본 메뉴 진입 통과. 기록은 `docs/mobile-results.json`, `docs/swipe-results.json`, `docs/mobile-entry-results.json`, `docs/stabilization/large-text.json`, `docs/releases/1.15.1/phone-chrome-results.json`.
+- 검사 스크립트: `tests/swipe.mjs`가 사이드바 서랍이 다 닫히기 전에 다음 스와이프를 보내거나, 앞서 남은 조리개 값 때문에 슬라이더 끌기를 실패로 보던 문제 수정.
+- 검사 스크립트: 기록의 Obsidian 버전을 설치 프로그램 버전(브라우저 식별 문자열) 대신 실제로 돈 앱 버전으로 적음(새 `tests/obsidian-version.mjs`). `tests/mobile-text.mjs`에 1.14.5로 박혀 있던 것도 같이 고침.
+- 검사 스크립트: `tests/swipe.mjs`가 왼쪽 사이드바를 연 채로 끝나, 바로 다음 `tests/mobile-entry.mjs`가 화면 밖으로 밀린 하단 막대를 누르려다 실패하던 문제 수정. 스와이프 검사는 끝에 사이드바를 닫고, 진입 검사는 시작 전에 사이드바를 닫음.
+- CSS만 변경. 데이터 형식·계산 결과 변경 없음. 자동 174개 통과. 실제 iOS·Android 미검증.
+
 # 1.15.0 · 휴대폰 전체 화면 (2026-11-29)
 - 휴대폰 본문에 이 화면이 열려 있으면 Obsidian 상단 막대(제목 줄)를 숨기고, 화면이 상태 표시줄 바로 아래에서 시작.
 - 이 화면이 본문 맨 앞에 있는 동안은 Obsidian 하단 막대도 숨김. 다른 노트로 가거나 플러그인을 끄면 다시 나타남.
