@@ -137,7 +137,7 @@
       "format": "esm"
     },
     "src/writer.ts": {
-      "bytes": 1465,
+      "bytes": 2594,
       "imports": [],
       "format": "esm"
     },
@@ -226,7 +226,7 @@
       "format": "esm"
     },
     "src/view.ts": {
-      "bytes": 98973,
+      "bytes": 99908,
       "imports": [
         {
           "path": "src/field.ts",
@@ -442,10 +442,10 @@
           "bytesInOutput": 4406
         },
         "src/writer.ts": {
-          "bytesInOutput": 888
+          "bytesInOutput": 1015
         },
         "src/view.ts": {
-          "bytesInOutput": 65893
+          "bytesInOutput": 66072
         },
         "src/diagram.ts": {
           "bytesInOutput": 9648
@@ -466,7 +466,7 @@
           "bytesInOutput": 18803
         }
       },
-      "bytes": 145698
+      "bytes": 146004
     }
   }
 }

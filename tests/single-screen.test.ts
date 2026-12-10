@@ -167,7 +167,15 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
     };
     checkExposureChanges(()=>input('cameraDistance','2'));
     checkExposureChanges(()=>input('aperture','8'));
+    // 필름·카메라를 고른 채로 접힌 프리셋 패널을 처음 열어도 필름 정보와 ISO 범위 경고가 바로 채워진다.
+    const pick=(kind:string,index:number)=>{button(`[data-preset-chip=${kind}]`).click();host.querySelectorAll<HTMLInputElement>('.pfm-gear-picker input[type=radio]')[index].click();};
+    pick('films',1);pick('cameras',1);
+    state.inputs.iso=12800;
     openPanel('카메라·렌즈·필름 프리셋');
+    assert.match(query('.pfm-film-info')!.textContent!,/EI 12800/);
+    assert.match(query('.pfm-iso-warning')!.textContent!,/카메라 범위 12–6400 밖/);
+    assert.equal(query<HTMLElement>('.pfm-iso-warning')!.hidden,false);
+    pick('cameras',0);
     checkExposureChanges(()=>input('iso','100'));
     const selectPreset=(kind:string,index:number)=>{
       button(`[data-preset-chip=${kind}]`).click();
@@ -194,11 +202,16 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
     assert.match(query('.pfm-zone-solution')!.textContent!,/\d m$/);
     assert.ok(host.querySelectorAll('.pfm-ring-row').length>=3);
     assert.equal(query('[data-zone-handle]'),null);
+    // 목표 칩 위치는 목표가 바뀔 때만 잰다. 같은 목표로 다시 그릴 때는 레이아웃을 강제로 계산하지 않는다.
+    let measured=0;const measure=window.Element.prototype.getBoundingClientRect;
+    window.Element.prototype.getBoundingClientRect=function(this:Element){measured++;return measure.call(this);};
     const ring=state.inputs.cameraDistance;
     button('[data-zone-apply]').click();
     assert.notEqual(state.inputs.cameraDistance,ring);
+    assert.equal(measured,0);
     button('[data-zone-goal=range]').click();
     assert.equal(state.inputs.zoneGoal,'range');
+    assert.ok(measured>0);
     // 구간 옮기기: 목표 띠·빨간 영역·손잡이 없이 선명 구간과 거리링 위치만 있다.
     assert.equal(query('.pfm-target-zone'),null);
     assert.equal(query('.pfm-zone-miss'),null);
@@ -208,8 +221,11 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
     assert.match(query('.pfm-zone-solution')!.textContent!,/\d m$/);
     const band='.pfm-zone-band[data-pfm-subject]';
     const before=state.inputs.cameraDistance;
+    measured=0;
     query(band)!.dispatchEvent(new window.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
     assert.ok(state.inputs.cameraDistance<before);
+    assert.equal(measured,0);
+    window.Element.prototype.getBoundingClientRect=measure;
 
     class TestPointerEvent extends window.MouseEvent {readonly pointerId=1;}
     Object.assign(window,{PointerEvent:TestPointerEvent});

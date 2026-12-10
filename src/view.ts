@@ -57,6 +57,8 @@ export class PhotoView extends ItemView {
   private results!:HTMLElement;private picture!:HTMLElement;private root!:HTMLElement;
   private rollMemory:RollMemory=new Map();
   private slideMemory:SlideMemory=new Map();
+  /** 존 포커싱 목표 칩의 위치를 마지막으로 잰 목표. 목표가 바뀔 때만 다시 잰다(paintZone). */
+  private ghostZoneGoal?:Inputs['zoneGoal'];
   private sceneMax=5;
   private dragMax?:number;
   private retry?:HTMLButtonElement;
@@ -723,6 +725,8 @@ export class PhotoView extends ItemView {
   private paintPanelControls(guidesBefore:number):void {
     const i=this.plugin.state.inputs;
     const coc=this.numeric.get('coc');if(coc)coc.input.disabled=i.cocMode!=='custom';
+    // 프리셋 패널의 필름 정보·카메라 ISO 범위 경고는 paintGear가 채운다.
+    this.paintGear();
     for(const paintGuide of this.paintGuides.slice(guidesBefore))paintGuide();
     if(i.flashOn){this.syncFlashControls();this.paintCalibration();this.paintFill();}
     let limits:FocusLimits|undefined;
@@ -1308,13 +1312,18 @@ export class PhotoView extends ItemView {
     for(const [goal,label] of [['infinity','∞까지 선명'],['range','구간 옮기기']] as const){
       const button=this.button(goals,label,()=>{
         if(i.zoneGoal===goal)return;
+        // 미끄럼 시작점은 누르기 직전에 잰다. 그사이 화면 폭이나 글자 크기가 바뀌었어도 지금 자리에서 출발한다.
+        this.slideMemory.delete('zoneGoal');slideGhost(goals,'zoneGoal',this.slideMemory);
         this.plugin.update('zoneGoal',goal);this.render();
         this.root.querySelector<HTMLButtonElement>(`[data-zone-goal=${goal}]`)?.focus({preventScroll:true});
         void this.plugin.persist().catch(e=>this.plugin.reportSaveError(e));this.plugin.refresh(this);
       });
       button.dataset.zoneGoal=goal;button.setAttribute('aria-pressed',String(i.zoneGoal===goal));
     }
-    slideGhost(goals,'zoneGoal',this.slideMemory);
+    // 칩 위치를 재면 방금 새로 만든 결과 카드 때문에 레이아웃을 그 자리에서 다시 계산한다.
+    // 매번 재면 구간 띠를 끄는 매 프레임마다 두 번씩 더 들므로, 목표를 바꿔 다시 그린 첫 번째만 잰다(시작점은 누를 때 잼).
+    if(this.ghostZoneGoal!==undefined&&this.ghostZoneGoal!==i.zoneGoal)slideGhost(goals,'zoneGoal',this.slideMemory);
+    this.ghostZoneGoal=i.zoneGoal;
     if(i.zoneGoal==='infinity'){this.paintInfinity(card,infinityResult,infinityError);return;}
     // 구간 옮기기: 지금 조리개의 선명 구간을 그림에서 끌어 옮기고, 거리링 위치를 읽는다.
     if(!limits){node(card,'p','초점 거리와 조리개를 확인하세요.','pfm-error');return;}

@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-10T16:19:33.885Z",
+  "version": "1.15.2",
+  "host": "macOS Obsidian 1.15.1 (installer 1.12.7) mobile emulation, CDP 390x844 touch",
+  "actualIos": false,
+  "actualAndroid": false,
+  "results": [
+    {
+      "name": "휴대폰 본문 맨 앞: 상단 제목줄·하단 막대·아래쪽 흐림 마스크 모두 없음",
+      "passed": true
+    },
+    {
+      "name": "버튼 줄(사이드바 열기·더 보기·메뉴)이 상태 표시줄 바로 아래, 44px 이상, 가려지지 않음",
+      "passed": true
+    },
+    {
+      "name": "390px 가로 넘침 없음",
+      "passed": true
+    },
+    {
+      "name": "사이드바 열기 → 왼쪽 사이드바 열림",
+      "passed": true
+    },
+    {
+      "name": "더 보기 → ⋯ 메뉴가 화면 안에 열리고 Escape로 닫힘",
+      "passed": true
+    },
+    {
+      "name": "메뉴 → 하단 막대 ≡ 메뉴와 같은 리본 명령, 항목 실행 가능",
+      "passed": true
+    },
+    {
+      "name": "키보드(Enter)로 더 보기 → 버튼 바로 아래에 메뉴",
+      "passed": true
+    },
+    {
+      "name": "사이드바 파일 목록에서 노트 열기 → 하단 막대·흐림 마스크·노트 제목줄 원래대로",
+      "passed": true
+    },
+    {
+      "name": "플러그인 탭으로 돌아오면 다시 숨김",
+      "passed": true
+    },
+    {
+      "name": "오른쪽 사이드바에 연 화면: 버튼 줄 없음, 본문이 일반 노트면 막대 그대로",
+      "passed": true
+    },
+    {
+      "name": "플러그인을 끄면 막대 복구, 다시 켜면 다시 숨김",
+      "passed": true
+    },
+    {
+      "name": "야간 모드: 화면 맨 아래까지 밝은 띠 없음",
+      "passed": true
+    },
+    {
+      "name": "앱을 다시 시작해도 복원된 화면에서 막대 숨김",
+      "passed": true
+    },
+    {
+      "name": "검사 중 잡히지 않은 오류 없음",
+      "passed": true
+    }
+  ],
+  "errors": []
+}
