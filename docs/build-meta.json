@@ -141,8 +141,13 @@
       "imports": [],
       "format": "esm"
     },
+    "src/dom-patch.ts": {
+      "bytes": 3123,
+      "imports": [],
+      "format": "esm"
+    },
     "src/diagram.ts": {
-      "bytes": 11885,
+      "bytes": 12038,
       "imports": [
         {
           "path": "./model",
@@ -158,6 +163,11 @@
           "path": "src/units.ts",
           "kind": "import-statement",
           "original": "./units"
+        },
+        {
+          "path": "src/dom-patch.ts",
+          "kind": "import-statement",
+          "original": "./dom-patch"
         }
       ],
       "format": "esm"
@@ -447,8 +457,11 @@
         "src/view.ts": {
           "bytesInOutput": 66072
         },
+        "src/dom-patch.ts": {
+          "bytesInOutput": 1095
+        },
         "src/diagram.ts": {
-          "bytesInOutput": 9648
+          "bytesInOutput": 9197
         },
         "src/zone.ts": {
           "bytesInOutput": 3732
@@ -466,7 +479,7 @@
           "bytesInOutput": 18803
         }
       },
-      "bytes": 146004
+      "bytes": 146648
     }
   }
 }

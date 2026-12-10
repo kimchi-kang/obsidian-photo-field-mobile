@@ -154,7 +154,7 @@
 .pfm-root .pfm-focus-dot{fill:var(--pfm-signal);}
 .pfm-root .pfm-person{color:var(--pfm-ink);fill:currentColor;}
 .pfm-root .pfm-subject{cursor:ew-resize;touch-action:none;outline:none;}
-.pfm-root .pfm-subject:focus{stroke:var(--pfm-ink);stroke-width:1;}
+.pfm-root .pfm-subject:focus-visible{stroke:var(--pfm-ink);stroke-width:1;}
 .pfm-root .pfm-ground{stroke:var(--pfm-ink);stroke-width:1.5;}
 .pfm-root .pfm-distance-axis{stroke:var(--pfm-ink);stroke-width:1;}
 .pfm-root .pfm-over-zone{fill:var(--pfm-ink);fill-opacity:.28;stroke:var(--pfm-ink);stroke-dasharray:1 3;}

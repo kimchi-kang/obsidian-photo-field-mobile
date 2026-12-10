@@ -4,9 +4,12 @@ import {coverage,minFocusDistance} from './engine';
 import type {optics,flash} from './engine';
 import {metres,fmt} from './units';
 import type {SafeRange} from './flash-tools';
-const ns='http://www.w3.org/2000/svg';
+import {DomPatch,HTML_NS,SVG_NS} from './dom-patch';
+import type {Attrs} from './dom-patch';
 export const SCENE={width:400,start:54,end:382};
 let nextId=0;
+// 그림(svg)마다 처음 정한 id. 제자리 갱신 중에는 그대로 두어 clip-path·무늬·aria 참조가 바뀌지 않게 한다.
+const sceneIds=new WeakMap<Node,string>();
 export function sceneDistance(x:number,max:number,focal:number,minimum=minFocusDistance(focal)):number {
   return Math.max(minimum,Math.min(max,(x-SCENE.start)/(SCENE.end-SCENE.start)*max));
 }
@@ -21,16 +24,26 @@ export function diagram(
   host:HTMLElement,i:Inputs,max:number,
   depth?:ReturnType<typeof optics>,light?:ReturnType<typeof flash>,safe?:SafeRange
 ):void {
-  host.replaceChildren();
+  // 드래그 중 매 프레임 그림을 통째로 새로 만들지 않고, 지난번 요소를 그대로 쓰며 달라진 값만 바꾼다.
+  const patch=new DomPatch(host);
+  try{drawScene(patch,host,i,max,depth,light,safe);}finally{patch.finish();}
+}
+
+function drawScene(
+  patch:DomPatch,host:HTMLElement,i:Inputs,max:number,
+  depth?:ReturnType<typeof optics>,light?:ReturnType<typeof flash>,safe?:SafeRange
+):void {
   const showFlash=i.flashOn,zone=i.zoneOn;
   const axisY=192;
   const height=axisY+(showFlash?68:20);
-  const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox',`0 0 ${SCENE.width} ${height}`);
-  svg.setAttribute('role','group');svg.dataset.scene='true';svg.dataset.sceneMax=String(max);host.append(svg);
-  function el(tag:string,attrs:Record<string,string|number>,text?:string,parent:Element=svg):SVGElement {
-    const n=document.createElementNS(ns,tag);for(const [k,v]of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;parent.append(n);return n;
+  const id=(host.firstChild&&sceneIds.get(host.firstChild))??`pfm-scene-${++nextId}`;
+  const svg=patch.el(SVG_NS,'svg',{viewBox:`0 0 ${SCENE.width} ${height}`,role:'group','data-scene':'true','data-scene-max':max,'aria-labelledby':`${id}-title`},undefined,host);
+  sceneIds.set(svg,id);
+  function el(tag:string,attrs:Attrs,text?:string,parent:Element=svg):SVGElement {
+    return patch.el(SVG_NS,tag,attrs,text,parent) as SVGElement;
   }
-  const id=`pfm-scene-${++nextId}`;el('title',{id:`${id}-title`},zone?'카메라와 존 포커싱 목표 구간 및 실제 심도':'카메라와 피사체, 렌즈 화각과 심도');svg.setAttribute('aria-labelledby',`${id}-title`);
+  const html=(tag:string,cls:string,text:string|undefined,parent:Element=host)=>patch.el(HTML_NS,tag,{class:cls},text,parent);
+  el('title',{id:`${id}-title`},zone?'카메라와 존 포커싱 목표 구간 및 실제 심도':'카메라와 피사체, 렌즈 화각과 심도');
   const defs=el('defs',{}),clip=el('clipPath',{id:id+'-clip'},undefined,defs);
   el('rect',{x:SCENE.start,y:24,width:SCENE.end-SCENE.start,height:140},undefined,clip);
   const pattern=el('pattern',{id:id+'-hatch',width:7,height:7,patternUnits:'userSpaceOnUse'},undefined,defs);
@@ -117,25 +130,13 @@ export function diagram(
     el('line',{x1:x(f.r),x2:x(f.r),y1:y-5,y2:y+17,class:'pfm-flash-marker'});
     el('text',{x:SCENE.start,y:axisY+65,class:'pfm-axis-label'},`${i.linked?'플래시':'플래시 독립 거리 축'} · 허용 ${out(f.low)} ~ ${out(f.high)}`);
   }else if(showFlash)el('text',{x:SCENE.start,y:axisY+51,class:'pfm-axis-label'},'플래시 거리: 현재 조건에서 계산 불가');
-  const legend=document.createElement('figcaption');legend.className='pfm-scene-legend';
+  const legend=html('figcaption','pfm-scene-legend',undefined);
   const items=[['pfm-key-camera','카메라 화각'],['pfm-key-dof','선명 구간']];
   if(showFlash&&i.linked)items.push(['pfm-key-flash','플래시 조사각']);
   if(safe?.kind==='range'&&safe.near<=max)items.push(['pfm-key-safe','안전 촬영 구간']);
-  for(const [cls,text] of items){const label=document.createElement('span');label.className=cls;label.textContent=text;legend.append(label);}
-  host.append(legend);
-  const hint=document.createElement('p');hint.className='pfm-scene-hint';
-  hint.textContent=zone?(i.zoneGoal==='infinity'?'조리개를 바꾸면 거리링 위치가 바로 바뀝니다':'그림 어디서든 좌우로 끌어 선명 구간 옮기기'):'피사체 드래그 · 거리 직접 입력';host.append(hint);
-  if(showFlash){
-    const p=document.createElement('p');p.className='pfm-scene-note';
-    p.textContent=i.linked?'플래시 띠: 점선 과다 · 빗금 허용 · 파선 부족':'오프카메라 플래시 거리는 카메라와 별도 축으로 표시합니다.';
-    host.append(p);
-  }
-  if(safe?.kind==='range'&&safe.far>max){
-    const p=document.createElement('p');p.className='pfm-scene-note';
-    p.textContent=`그림 밖 안전 촬영 구간: ${out(safe.near)} ~ ${out(safe.far)}`;host.append(p);
-  }
-  if(depth&&(depth.near>max||(Number.isFinite(depth.far)&&depth.far>max))){
-    const p=document.createElement('p');p.className='pfm-scene-note';
-    p.textContent=`그림 밖 심도: ${out(depth.near)} ~ ${out(depth.far)}`;host.append(p);
-  }
+  for(const [cls,text] of items)html('span',cls,text,legend);
+  html('p','pfm-scene-hint',zone?(i.zoneGoal==='infinity'?'조리개를 바꾸면 거리링 위치가 바로 바뀝니다':'그림 어디서든 좌우로 끌어 선명 구간 옮기기'):'피사체 드래그 · 거리 직접 입력');
+  if(showFlash)html('p','pfm-scene-note',i.linked?'플래시 띠: 점선 과다 · 빗금 허용 · 파선 부족':'오프카메라 플래시 거리는 카메라와 별도 축으로 표시합니다.');
+  if(safe?.kind==='range'&&safe.far>max)html('p','pfm-scene-note',`그림 밖 안전 촬영 구간: ${out(safe.near)} ~ ${out(safe.far)}`);
+  if(depth&&(depth.near>max||(Number.isFinite(depth.far)&&depth.far>max)))html('p','pfm-scene-note',`그림 밖 심도: ${out(depth.near)} ~ ${out(depth.far)}`);
 }
