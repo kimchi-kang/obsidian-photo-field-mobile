@@ -226,7 +226,7 @@
       "format": "esm"
     },
     "src/view.ts": {
-      "bytes": 95672,
+      "bytes": 98973,
       "imports": [
         {
           "path": "src/field.ts",
@@ -445,7 +445,7 @@
           "bytesInOutput": 888
         },
         "src/view.ts": {
-          "bytesInOutput": 64780
+          "bytesInOutput": 65893
         },
         "src/diagram.ts": {
           "bytesInOutput": 9648
@@ -466,7 +466,7 @@
           "bytesInOutput": 18803
         }
       },
-      "bytes": 144585
+      "bytes": 145698
     }
   }
 }

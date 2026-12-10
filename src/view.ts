@@ -74,6 +74,8 @@ export class PhotoView extends ItemView {
   private gearOpen?:PresetKind;
   private paintGear!:()=>void;
   private detailState=new Map<string,boolean>();
+  /** 아직 내용을 만들지 않은 접힌 패널과 그 내용을 만드는 함수(lazyDetails). */
+  private panelBuilders=new WeakMap<HTMLDetailsElement,()=>void>();
   private outputUndo?:{before:number;applied:number};
   private calibrationUndo?:Patch;
   private calibrationMessage='';
@@ -206,8 +208,8 @@ export class PhotoView extends ItemView {
       }
     };
   }
-  private presetManager():void {
-    const parent=this.details('카메라·렌즈·필름 프리셋','presets'),state=this.plugin.state;
+  private presetManager(parent:HTMLElement):void {
+    const state=this.plugin.state;
     const i=state.inputs;
     for(const kind of presetKinds){
       const section=node(parent,'details');
@@ -671,7 +673,8 @@ export class PhotoView extends ItemView {
   private jumpSettings(target:string):void {
     const section=this.root.querySelector<HTMLDetailsElement>(`[data-pfm-settings=${target}]`);
     if(!section)return;
-    section.open=true;section.scrollIntoView({block:'start'});
+    // 열자마자 안쪽 요소를 찾는 호출이 있어 toggle 이벤트(비동기)를 기다리지 않고 바로 만든다.
+    this.buildPanel(section,true);section.open=true;section.scrollIntoView({block:'start'});
     section.querySelector('summary')?.focus({preventScroll:true});
   }
   private details(label:string,id?:string):HTMLElement {
@@ -687,9 +690,44 @@ export class PhotoView extends ItemView {
     }
   }
   private restoreDetails():void {
-    for(const d of this.root.querySelectorAll('details')) {
-      const label=d.querySelector('summary')?.textContent;if(label)d.open=this.detailState.get(label)??false;
-    }
+    // 열려 있던 패널은 먼저 만들어야 그 안의 접이식 상태까지 되살릴 수 있다.
+    for(const d of this.root.querySelectorAll('details'))if(this.detailState.get(d.querySelector('summary')?.textContent??''))this.buildPanel(d,false);
+    for(const d of this.root.querySelectorAll('details'))this.applyDetailState(d);
+  }
+  private applyDetailState(d:HTMLDetailsElement):void {
+    const label=d.querySelector('summary')?.textContent;if(label)d.open=this.detailState.get(label)??false;
+  }
+  /**
+   * 접힌 패널은 처음 열 때 내용을 만든다. 다시 그릴 때마다 보이지도 않는 패널 내용(요소 약 440개)까지 만들던 비용을 없앤다.
+   * 요약줄을 누르면 열리기 전에 만들어 빈 패널이 한 프레임 보이지 않게 하고, 다른 길로 열려도(toggle) 만든다.
+   */
+  private lazyDetails(label:string,id:string|undefined,build:(body:HTMLElement)=>void):void {
+    const body=this.details(label,id),d=body.parentElement as HTMLDetailsElement;
+    this.panelBuilders.set(d,()=>build(body));
+    const summary=d.querySelector('summary');
+    if(summary)this.listen(summary,'click',()=>this.buildPanel(d,true));
+    this.listen(d,'toggle',()=>{if(d.open)this.buildPanel(d,true);});
+  }
+  /** 아직 안 만든 패널이면 만든다. 다시 그리는 도중이 아니면(repaint) 새 패널에 지금 값을 칠한다. */
+  private buildPanel(d:HTMLDetailsElement,repaint:boolean):void {
+    const build=this.panelBuilders.get(d);if(!build)return;
+    const guides=this.paintGuides.length;
+    this.panelBuilders.delete(d);build();
+    for(const nested of d.querySelectorAll('details'))this.applyDetailState(nested);
+    if(repaint)this.paintPanelControls(guides);
+  }
+  /**
+   * 방금 만든 패널의 컨트롤만 칠한다. paint() 전체는 결과·그림까지 다시 만들어 패널을 열 때마다 휴대폰에서 한 프레임 가까이 걸린다.
+   * paintScene에서 패널 안 컨트롤에 닿는 단계(CoC 칸 잠금, 안내 갱신, 플래시 컨트롤, 숫자 칸 범위)와 같은 순서로 돈다.
+   */
+  private paintPanelControls(guidesBefore:number):void {
+    const i=this.plugin.state.inputs;
+    const coc=this.numeric.get('coc');if(coc)coc.input.disabled=i.cocMode!=='custom';
+    for(const paintGuide of this.paintGuides.slice(guidesBefore))paintGuide();
+    if(i.flashOn){this.syncFlashControls();this.paintCalibration();this.paintFill();}
+    let limits:FocusLimits|undefined;
+    try{limits=optics(i);}catch{/* 오류는 결과 카드에 이미 나와 있다. */}
+    for(const pair of this.numeric.values())pair.updateControls(limits);
   }
   updateSaveStatus():void {
     if(this.saveStatus){this.saveStatus.textContent=this.plugin.saveError;this.saveStatus.hidden=!this.plugin.saveError;}
@@ -752,8 +790,7 @@ export class PhotoView extends ItemView {
     tick();
   }
   /** 상황별 노출: 장면 EV(Sunny 16 확장)와 필름 EI로 조리개·셔터 짝을 보여 준다. 대략값. */
-  private exposurePanel():void {
-    const body=this.details('상황별 노출 · Sunny 16');
+  private exposurePanel(body:HTMLElement):void {
     body.classList.add('pfm-exposure-guide');
     let lastKey='';
     const pairByKey=new Map<string,{aperture:number;shutter:number|'B'}>();
@@ -826,8 +863,7 @@ export class PhotoView extends ItemView {
     this.paintGuides.push(paint);
   }
   /** 구도별 거리: 현재 렌즈로 얼굴·바스트·상반신·전신이 프레임에 차는 거리와 걸음 수. 누르면 그 거리에 초점. */
-  private framingPanel():void {
-    const body=this.details('구도별 거리 · 보폭');
+  private framingPanel(body:HTMLElement):void {
     body.classList.add('pfm-framing-guide');
     let lastLayoutKey='';
     const rows:Array<{row:HTMLButtonElement;distance:number}>=[];
@@ -888,10 +924,8 @@ export class PhotoView extends ItemView {
     };
     this.paintGuides.push(paint);
   }
-  private reciprocityPanel():void {
-    const body=this.details('장노출 · 상반칙 불궤');
+  private reciprocityPanel(body:HTMLElement):void {
     body.classList.add('pfm-reciprocity');
-    node(this.root,'div',undefined,'pfm-bulb-flash').setAttribute('aria-hidden','true');
     const i=this.plugin.state.inputs;
     // 복원 경로를 거치지 않은 상태(외부에서 state를 바꾼 경우 등)에서도 패널이 깨지지 않도록 기본값을 채운다.
     if(!isReciprocityFilmId(i.reciprocityFilm))i.reciprocityFilm='vision3-500t';
@@ -1019,9 +1053,8 @@ export class PhotoView extends ItemView {
     syncExponent();
     paintResult();
   }
-  private fillPanel():void {
-    // 야외 역광에서 바로 꺼내 쓰도록 상황별 노출·구도별 거리와 같은 단계에 둔다.
-    const fill=this.details('필인 플래시','fill');fill.classList.add('pfm-fill-tool');
+  private fillPanel(fill:HTMLElement):void {
+    fill.classList.add('pfm-fill-tool');
     node(fill,'p','주광 노출을 먼저 맞추세요. 현재 조리개로 필인 출력을 계산합니다.');
     const camera=selectedPreset(this.plugin.state,'cameras');const limit=syncLimit(camera);
     const shutter=this.select(fill,'셔터 속도','shutter',{});
@@ -1175,12 +1208,19 @@ export class PhotoView extends ItemView {
     // 존 포커싱은 그림의 선명 구간 띠를 끄는 것이 조작이라 그림을 먼저 둔다.
     const scene=()=>{this.picture=node(this.root,'figure',undefined,'pfm-diagram');this.sceneControls();this.flushOnEnd();};
     if(i.zoneOn){scene();this.quickControls();}else{this.quickControls();scene();}
-    this.paintGuides=[];
-    this.exposurePanel();
-    this.framingPanel();
-    if(i.flashOn){this.fillPanel();this.flashPanel();}
-    this.reciprocityPanel();
-    this.presetManager();
+    // 아래 패널들은 접혀 있으면 처음 열 때 만든다. 아직 안 만든 패널의 갱신 함수는 아무 일도 하지 않는다.
+    this.paintGuides=[];this.paintFill=this.paintCalibration=()=>{};
+    // 야외 역광에서 바로 꺼내 쓰도록 필인은 상황별 노출·구도별 거리와 같은 단계에 둔다.
+    this.lazyDetails('상황별 노출 · Sunny 16',undefined,body=>this.exposurePanel(body));
+    this.lazyDetails('구도별 거리 · 보폭',undefined,body=>this.framingPanel(body));
+    if(i.flashOn){
+      this.lazyDetails('필인 플래시','fill',body=>this.fillPanel(body));
+      this.lazyDetails('플래시 장비·고급','flash',body=>this.flashPanel(body));
+    }
+    this.lazyDetails('장노출 · 상반칙 불궤',undefined,body=>this.reciprocityPanel(body));
+    // 벌브 타이머가 끝날 때 화면을 깜빡이는 덮개. 장노출 패널을 안 열었어도 타이머는 돌 수 있어 늘 둔다.
+    node(this.root,'div',undefined,'pfm-bulb-flash').setAttribute('aria-hidden','true');
+    this.lazyDetails('카메라·렌즈·필름 프리셋','presets',body=>this.presetManager(body));
     this.saveControls();
     this.restoreDetails();
     this.paint();
@@ -1211,9 +1251,8 @@ export class PhotoView extends ItemView {
     this.linkToggle.className='pfm-link-toggle';
     this.number(quick,'플래시 → 피사체 거리 (m)','flashDistance',{min:0.1,max:30,step:0.1});
   }
-  private flashPanel():void {
+  private flashPanel(fl:HTMLElement):void {
     const i=this.plugin.state.inputs;
-    const fl=this.details('플래시 장비·고급','flash');
     this.equipmentPanel(fl);
     this.select(fl,'발광 조건','mode',{manual:'수동 · 직접광 · 일반 동조',ttl:'TTL (FM2 본체 미지원)',hss:'HSS (FM2 미지원 · 계산 미지원)',bounce:'바운스 (계산 미지원)',modifier:'소프트박스 (계산 미지원)',near:'근거리 대형 광원 (계산 미지원)'});
     this.flashControls.gnMode=this.select(fl,'GN 입력 모드','gnMode',{manual:'수동 GN',equipment:'선택 장비 표'},()=>applyEquipment(this.plugin.state));

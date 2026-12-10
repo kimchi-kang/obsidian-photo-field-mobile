@@ -104,6 +104,13 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
       control.dispatchEvent(new window.Event('input',{bubbles:true}));
     };
     const cards=()=>[...host.querySelectorAll('.pfm-results > div')].map(n=>n.className);
+    const panel=(label:string)=>{
+      const summary=[...host.querySelectorAll('.pfm-root > details > summary')].find(s=>s.textContent===label);
+      assert.ok(summary instanceof window.HTMLElement,label);
+      return summary.parentElement as HTMLDetailsElement;
+    };
+    // 접힌 패널은 처음 열 때 만들어지므로 사용자처럼 요약줄을 눌러 연다(jsdom은 details를 스스로 열지 않는다).
+    const openPanel=(label:string)=>{const d=panel(label);d.querySelector('summary')!.click();d.open=true;};
     const subject='[data-pfm-subject]',flash='[data-mode=flashOn]',zone='[data-mode=zoneOn]';
     assert.deepEqual(cards(),['pfm-dof-results']);
     assert.ok(query(subject));
@@ -160,6 +167,7 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
     };
     checkExposureChanges(()=>input('cameraDistance','2'));
     checkExposureChanges(()=>input('aperture','8'));
+    openPanel('카메라·렌즈·필름 프리셋');
     checkExposureChanges(()=>input('iso','100'));
     const selectPreset=(kind:string,index:number)=>{
       button(`[data-preset-chip=${kind}]`).click();
@@ -232,6 +240,7 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
     assert.equal(state.inputs.zoneFlow,'current');
 
     // 상황별 노출: 장면 칩 8개, 조리개별 셔터 짝, 누르면 조리개·셔터 적용. 동조 초과는 field-guide 테스트에서 본다.
+    openPanel('상황별 노출 · Sunny 16');
     assert.equal(host.querySelectorAll('[data-exposure-scene]').length,8);
     assert.equal(attribute('[data-exposure-scene=sun]','aria-pressed'),'true');
     button('[data-exposure-scene=cloud]').click();
@@ -244,6 +253,7 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
     assert.equal(state.inputs.aperture,8);
     assert.equal(attribute('[data-exposure-aperture="8"]','aria-current'),'true');
     // 구도별 거리: 네 구도, 세로·가로 전환, 누르면 그 거리에 초점.
+    openPanel('구도별 거리 · 보폭');
     assert.equal(host.querySelectorAll('[data-framing-target]').length,4);
     const portrait=query('[data-framing-target=full] strong')?.textContent;
     button('[data-framing=landscape]').click();
@@ -252,6 +262,21 @@ test('모드별 DOM, 권장 출력, 존 조절과 저장 상태가 함께 갱신
     button('[data-framing-target=half]').click();
     assert.equal(attribute('[data-framing-target=half]','aria-current'),'true');
     assert.match(query('[data-framing-target=half]')?.textContent??'',/걸음/);
+
+    // 접힌 패널은 열 때 만든다. 열어 둔 패널과 그 안의 접이식은 다시 그려도 열린 채로 다시 만들어진다.
+    query<HTMLDetailsElement>('[data-preset-manager=films]')!.open=true;
+    view.render();
+    const long=panel('장노출 · 상반칙 불궤'),body=(d:HTMLDetailsElement)=>d.querySelector('.pfm-settings')!;
+    assert.equal(long.open,false);
+    assert.equal(body(long).childElementCount,0);
+    assert.equal(query('.pfm-root > .pfm-bulb-flash')?.getAttribute('aria-hidden'),'true');
+    assert.equal(panel('구도별 거리 · 보폭').open,true);
+    assert.equal(host.querySelectorAll('[data-framing-target]').length,4);
+    assert.equal(panel('카메라·렌즈·필름 프리셋').open,true);
+    assert.equal(query<HTMLDetailsElement>('[data-preset-manager=films]')?.open,true);
+    // 요약줄 말고 다른 길로 열려도(toggle) 만든다.
+    long.open=true;long.dispatchEvent(new window.Event('toggle'));
+    assert.ok(body(long).childElementCount>0);
   }finally{window.close();}
 });
 
